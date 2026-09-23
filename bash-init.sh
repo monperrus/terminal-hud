@@ -95,13 +95,15 @@ _terminal_hud_exit() {
     # Read the grouped session name that terminal-shell stamped on this window.
     # We can't use #{session_name} because $TMUX in the first tab's shell points
     # to the base "terminal-hud" session, which must never be killed.
-    local session
-    session=$(tmux show-options -wqv -t "$TMUX_PANE" @grouped_session 2>/dev/null)
-    if [ -n "$session" ]; then
+    # Space-separated: terminal-attach appends one session per extra tab
+    # showing this window (e.g. kitty-restore alongside the original tab).
+    local sessions session
+    sessions=$(tmux show-options -wqv -t "$TMUX_PANE" @grouped_session 2>/dev/null)
+    for session in $sessions; do
         # Killing the grouped session disconnects the tmux client → the
         # terminal closes the tab.  The window is cleaned up automatically
         # by tmux once this shell process exits.
         tmux kill-session -t "$session" 2>/dev/null
-    fi
+    done
 }
 trap '_terminal_hud_exit' EXIT

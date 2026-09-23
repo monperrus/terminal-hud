@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Attach this terminal tab to an EXISTING terminal-hud tmux window.
+#
+# Usage: terminal-attach <window-id>      (e.g. @3, see `tmux list-windows`)
+#
+# Counterpart of terminal-shell, which always opens a NEW window.  Used by
+# kitty-restore to reopen every tmux window as a kitty tab.
+#
+# The grouped session is created and attached in ONE tmux command, so it is
+# never detached — terminal-shell's orphan killer cannot race with it.
+
+SESSION="terminal-hud"
+WINDOW="$1"
+
+if [ -z "$WINDOW" ] || ! tmux list-windows -t "$SESSION" -F '#{window_id}' 2>/dev/null | grep -qxF "$WINDOW"; then
+    echo "terminal-attach: no window '$WINDOW' in tmux session $SESSION" >&2
+    exec "$(dirname "${BASH_SOURCE[0]}")/terminal-shell"
+fi
+
+GROUPED="$SESSION-a${WINDOW#@}-$$"
+# Append (not replace) so Ctrl-D in the window closes every tab showing it,
+# including the one in the original terminal emulator.
+OLD=$(tmux show-options -wqv -t "$WINDOW" @grouped_session)
+tmux set-option -w -t "$WINDOW" @grouped_session "${OLD:+$OLD }$GROUPED"
+
+exec tmux new-session -t "$SESSION" -s "$GROUPED" \; select-window -t "$WINDOW"
