@@ -78,6 +78,23 @@ Notes specific to kitty:
 - **Clipboard**: tmux.conf pipes mouse selections to `xclip`; on Wayland
   replace it with `wl-copy` in `tmux.conf`.
 
+### Reopening all tmux windows in kitty
+
+Every tab lives in tmux, so the whole set can be reopened in a fresh kitty:
+
+```sh
+./kitty-restore                  # one kitty tab per tmux window
+./kitty-restore --detached-only  # only windows no terminal currently shows
+./kitty-restore --dry-run        # print the generated kitty session file
+```
+
+It writes a kitty `--session` file whose tabs each run
+`terminal-attach <window-id>`. That script attaches a new grouped session to the
+existing window. Tabs keep tmux window order, and the most recently active
+window gets focus. If a window is shown in two terminals (e.g. Terminator and
+kitty), `Ctrl-D` closes both tabs, because `@grouped_session` holds a
+space-separated list of sessions.
+
 ## How it works
 
 `terminal-shell` is what the terminal runs instead of bash. It starts (or joins) a tmux session named `terminal-hud`:
