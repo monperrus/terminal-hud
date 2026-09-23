@@ -39,12 +39,11 @@ best_activity=-1
 n=0
 while IFS=$'\t' read -r id clients activity cwd name; do
     [ "$DETACHED_ONLY" = 1 ] && [ "$clients" != 0 ] && continue
-    # window_name is "host | dir | cmd " — drop the host for a short tab title.
-    title=$(echo "${name#* | }" | sed 's/ *$//')
+    # No fixed title: tmux set-titles keeps the tab label in sync.
     {
-        echo "new_tab $title"
+        echo "new_tab"
         echo "cd $cwd"
-        echo "launch --title \"$title\" $SCRIPT_DIR/terminal-attach $id"
+        echo "launch $SCRIPT_DIR/terminal-attach $id"
     } >>"$SESSION_FILE"
     if [ "$activity" -gt "$best_activity" ]; then
         best_activity=$activity
