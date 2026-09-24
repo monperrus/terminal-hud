@@ -73,18 +73,64 @@ _terminal_hud_ssh_hostname() {
     done
 }
 
-# Wrap ssh to show the remote hostname in the status bar for the duration of
-# the connection.  PROMPT_COMMAND restores auto-status when ssh returns.
+# Show the remote hostname in the status bar (PROMPT_COMMAND restores
+# auto-status when the connection returns).
+_terminal_hud_show_remote() {
+    local remote_host="$1" dir jobs_count
+    [ -n "$remote_host" ] && [ -n "$TMUX" ] || return
+    dir="${PWD##*/}"
+    jobs_count=$(jobs 2>/dev/null | wc -l)
+    tmux rename-window -t "$TMUX_PANE" \
+        " $remote_host | ${dir:-/} | ${jobs_count} job$( [ "$jobs_count" -ne 1 ] && echo s ) " 2>/dev/null
+}
+
+# Extract the remote hostname from autossh arguments: strip autossh's own
+# options (-M port, -f, -V), the rest is an ssh argument list.
+_terminal_hud_autossh_hostname() {
+    while (( $# )); do
+        case "$1" in
+            -M) shift 2 ;;
+            -M*|-f|-V) shift ;;
+            *) break ;;
+        esac
+    done
+    _terminal_hud_ssh_hostname "$@"
+}
+
+# Extract the remote hostname from mosh arguments: [options] [--] [user@]host.
+_terminal_hud_mosh_hostname() {
+    local skip_next=0
+    local arg
+    for arg; do
+        if (( skip_next )); then
+            skip_next=0
+            continue
+        fi
+        case "$arg" in
+            --) skip_next=0 ;;
+            # Options that consume the next token as their value
+            -p|--port|--ssh|--server|--client|--predict|--family|--bind-server|--experimental-remote-ip|--local-addr) skip_next=1 ;;
+            -*) ;;
+            *) echo "${arg##*@}"; return ;;
+        esac
+    done
+}
+
+# Wrap ssh-like clients to show the remote hostname for the duration of
+# the connection.
 ssh() {
-    local remote_host dir jobs_count
-    remote_host=$(_terminal_hud_ssh_hostname "$@")
-    if [ -n "$remote_host" ] && [ -n "$TMUX" ]; then
-        dir="${PWD##*/}"
-        jobs_count=$(jobs 2>/dev/null | wc -l)
-        tmux rename-window -t "$TMUX_PANE" \
-            " $remote_host | ${dir:-/} | ${jobs_count} job$( [ "$jobs_count" -ne 1 ] && echo s ) " 2>/dev/null
-    fi
+    _terminal_hud_show_remote "$(_terminal_hud_ssh_hostname "$@")"
     command ssh "$@"
+}
+
+autossh() {
+    _terminal_hud_show_remote "$(_terminal_hud_autossh_hostname "$@")"
+    command autossh "$@"
+}
+
+mosh() {
+    _terminal_hud_show_remote "$(_terminal_hud_mosh_hostname "$@")"
+    command mosh "$@"
 }
 
 # Kill the tmux window AND the grouped session when this shell exits

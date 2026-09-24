@@ -20,7 +20,7 @@ A custom shell command for any terminal emulator that adds a persistent green st
 - **Crash/close recovery** — if the terminal emulator is closed, the tmux-backed tabs remain available and are reclaimed as tabs are reopened
 - **Mouse scrolling** — scroll wheel enters tmux copy mode for buffer browsing; full-screen apps (vim, less) keep their own scroll handling
 - **Clipboard integration** — mouse selections are automatically copied to the X11 clipboard so Ctrl-V / middle-click paste works outside tmux
-- **SSH hostname tracking** — when you `ssh` into a remote server the status bar automatically switches to the remote hostname for the duration of the connection, then reverts on return
+- **SSH hostname tracking** — when you `ssh`, `autossh` or `mosh` into a remote server the status bar automatically switches to the remote hostname for the duration of the connection, then reverts on return
 - **OSC 8 hyperlinks** — clickable links from tools like `ls --hyperlink`, `git log`, `grep --hyperlink`, etc. work end-to-end through tmux
 
 ## Requirements
