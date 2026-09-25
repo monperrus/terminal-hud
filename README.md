@@ -92,8 +92,7 @@ It writes a kitty `--session` file whose tabs each run
 `terminal-attach <window-id>`. That script attaches a new grouped session to the
 existing window. Tabs keep tmux window order, and the most recently active
 window gets focus. If a window is shown in two terminals (e.g. Terminator and
-kitty), `Ctrl-D` closes both tabs, because `@grouped_session` holds a
-space-separated list of sessions.
+kitty), `Ctrl-D` closes both tabs.
 
 ## How it works
 
@@ -101,7 +100,7 @@ space-separated list of sessions.
 
 - **First tab** creates the session (tmux window 0).
 - **Subsequent tabs** first reclaim any detached grouped session left behind by a closed terminal emulator. If no detached tab is available, they call `tmux new-window -P -d` to get a fresh window, then attach directly to it — so each terminal tab is an independent tmux client focused on its own window.
-- **Closing a shell with `Ctrl-D`** fires an `EXIT` trap in bash that kills that tab's grouped session, keeping tmux in sync.
+- **Closing a shell with `Ctrl-D`** fires an `EXIT` trap in bash that closes every tab currently showing that window, keeping tmux in sync even if a tab has switched windows.
 - **Closing the terminal emulator** only detaches the tmux clients. The pane shells, running commands, and tab sessions stay alive in tmux; reopening terminal tabs attaches to those detached sessions before creating new ones.
 
 Inside each pane, `bash-init.sh` is sourced as the rcfile. It:

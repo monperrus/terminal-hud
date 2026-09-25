@@ -18,8 +18,7 @@ if [ -z "$WINDOW" ] || ! tmux list-windows -t "$SESSION" -F '#{window_id}' 2>/de
 fi
 
 GROUPED="$SESSION-a${WINDOW#@}-$$"
-# Append (not replace) so Ctrl-D in the window closes every tab showing it,
-# including the one in the original terminal emulator.
+# Keep the tag up to date for older shells that still use it on exit.
 OLD=$(tmux show-options -wqv -t "$WINDOW" @grouped_session)
 tmux set-option -w -t "$WINDOW" @grouped_session "${OLD:+$OLD }$GROUPED"
 

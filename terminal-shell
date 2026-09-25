@@ -34,24 +34,27 @@ fi
 SESSION="terminal-hud"
 SHELL_CMD="TERMINAL_HUD_SHELL_DIR='$SCRIPT_DIR' bash --rcfile '$SCRIPT_DIR/bash-init.sh'"
 
-_terminal_hud_kill_orphans() {
+_terminal_hud_find_detached_tab() {
     local session_name session_group session_attached
     while IFS=$'\t' read -r session_name session_group session_attached; do
         [ "$session_name" = "$SESSION" ] && continue
         [ "$session_group" = "$SESSION" ] || continue
         [ "$session_attached" = "0" ] || continue
 
-        tmux kill-session -t "$session_name"
+        printf '%s\n' "$session_name"
+        return
     done < <(tmux list-sessions -F "#{session_name}	#{session_group}	#{session_attached}" 2>/dev/null)
 }
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
-    # If the terminal emulator was closed, tmux keeps the grouped tab sessions
-    # alive after their clients detach.  Kill them so every new tab gets a
-    # fresh shell.
-    _terminal_hud_kill_orphans
-
     tmux source-file "$SCRIPT_DIR/tmux.conf"
+    # A closed terminal detaches its client but leaves the shell and its
+    # remote connections running.  Reclaim that tab before making a window.
+    DETACHED=$(_terminal_hud_find_detached_tab)
+    if [ -n "$DETACHED" ]; then
+        exec tmux attach -t "$DETACHED"
+    fi
+
     # Inherit the CWD from whichever tab last had focus.
     # pane-focus-in (tmux.conf) writes @last_focused_pane whenever a pane gains
     # focus.  By the time terminal-shell runs here, the new pane does not yet
@@ -69,9 +72,8 @@ if tmux has-session -t "$SESSION" 2>/dev/null; then
         NEW_WINDOW_ARGS+=(-c "$CWD")
     fi
     NEW_PANE=$(tmux new-window -P -F "#{pane_id}" "${NEW_WINDOW_ARGS[@]}" "$SHELL_CMD")
-    # Tag the window so bash-init.sh knows exactly which grouped session to
-    # kill on exit — #{session_name} is unreliable because $TMUX in the shell
-    # can point to the base session rather than the grouped one.
+    # Keep this tag for shells that started with an older bash-init.sh.
+    # New shells find the session currently displaying the window on exit.
     tmux set-option -w -t "$NEW_PANE" @grouped_session "$GROUPED"
     # Seed the fallback source for terminals that do not emit a focus-in event
     # immediately when the newly-created tab is attached.
@@ -82,7 +84,7 @@ else
     # directly — all clients connect via their own grouped sessions below).
     tmux -f "$SCRIPT_DIR/tmux.conf" new-session -d -s "$SESSION" "$SHELL_CMD"
     GROUPED=$(tmux new-session -d -t "$SESSION" -P -F "#{session_name}")
-    # Tag window 0 (started under the base session, so $TMUX points there).
+    # Keep the original tab tag for older shells already running here.
     FIRST_PANE=$(tmux display-message -t "$SESSION" -p "#{pane_id}")
     tmux set-option -w -t "$FIRST_PANE" @grouped_session "$GROUPED"
     # No focus event may have fired yet, but the next tab still needs a source

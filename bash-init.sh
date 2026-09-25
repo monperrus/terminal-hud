@@ -133,23 +133,21 @@ mosh() {
     command mosh "$@"
 }
 
-# Kill the tmux window AND the grouped session when this shell exits
-# (e.g. Ctrl-D).  Killing only the window leaves the tmux client alive,
-# so the terminal tab stays open.  Killing the grouped session
-# disconnects the client, which causes the terminal to close the tab.
+# Disconnect every tab currently showing this window when its shell exits.
+# A tab can navigate to a different window, and an old window's original
+# grouped session may have been removed.  The window's @grouped_session tag
+# therefore does not identify the clients that need to be closed.
 _terminal_hud_exit() {
-    # Read the grouped session name that terminal-shell stamped on this window.
-    # We can't use #{session_name} because $TMUX in the first tab's shell points
-    # to the base "terminal-hud" session, which must never be killed.
-    # Space-separated: terminal-attach appends one session per extra tab
-    # showing this window (e.g. kitty-restore alongside the original tab).
-    local sessions session
-    sessions=$(tmux show-options -wqv -t "$TMUX_PANE" @grouped_session 2>/dev/null)
-    for session in $sessions; do
-        # Killing the grouped session disconnects the tmux client → the
-        # terminal closes the tab.  The window is cleaned up automatically
-        # by tmux once this shell process exits.
-        tmux kill-session -t "$session" 2>/dev/null
-    done
+    local window session_name session_group session_window
+    window=$(tmux display-message -p -t "$TMUX_PANE" '#{window_id}' 2>/dev/null) || return
+    while IFS=$'\t' read -r session_name session_group session_window; do
+        [ "$session_group" = "terminal-hud" ] || continue
+        [ "$session_name" = "terminal-hud" ] && continue
+        [ "$session_window" = "$window" ] || continue
+        # Disconnect the client before tmux removes the exiting pane.  If
+        # tmux switches a surviving client to another window, the terminal
+        # tab stays open and can appear to reopen a remote session.
+        tmux kill-session -t "$session_name" 2>/dev/null
+    done < <(tmux list-sessions -F '#{session_name}	#{session_group}	#{window_id}' 2>/dev/null)
 }
 trap '_terminal_hud_exit' EXIT
