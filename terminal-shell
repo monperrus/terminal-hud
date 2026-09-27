@@ -35,15 +35,33 @@ SESSION="terminal-hud"
 SHELL_CMD="TERMINAL_HUD_SHELL_DIR='$SCRIPT_DIR' bash --rcfile '$SCRIPT_DIR/bash-init.sh'"
 
 _terminal_hud_find_detached_tab() {
-    local session_name session_group session_attached
-    while IFS=$'\t' read -r session_name session_group session_attached; do
+    local session_name session_group session_attached session_window
+    # A window already shown by a live client is not a crashed tab waiting
+    # to be recovered — reclaiming it here would only duplicate it. Collect
+    # every window currently live so such stale detached sessions (e.g. left
+    # behind by terminator-to-kitty, or a tab closed via the window's own
+    # close button rather than Ctrl-D) can be skipped, and killed instead of
+    # being offered to every future new tab.
+    local -A live_windows=()
+    while IFS=$'\t' read -r session_name session_group session_attached session_window; do
+        [ "$session_group" = "$SESSION" ] || continue
+        [ "$session_attached" = "0" ] && continue
+        live_windows["$session_window"]=1
+    done < <(tmux list-sessions -F "#{session_name}	#{session_group}	#{session_attached}	#{window_id}" 2>/dev/null)
+
+    while IFS=$'\t' read -r session_name session_group session_attached session_window; do
         [ "$session_name" = "$SESSION" ] && continue
         [ "$session_group" = "$SESSION" ] || continue
         [ "$session_attached" = "0" ] || continue
 
+        if [ -n "${live_windows[$session_window]:-}" ]; then
+            tmux kill-session -t "$session_name" 2>/dev/null
+            continue
+        fi
+
         printf '%s\n' "$session_name"
         return
-    done < <(tmux list-sessions -F "#{session_name}	#{session_group}	#{session_attached}" 2>/dev/null)
+    done < <(tmux list-sessions -F "#{session_name}	#{session_group}	#{session_attached}	#{window_id}" 2>/dev/null)
 }
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
