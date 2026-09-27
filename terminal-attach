@@ -17,6 +17,20 @@ if [ -z "$WINDOW" ] || ! tmux list-windows -t "$SESSION" -F '#{window_id}' 2>/de
     exec "$(dirname "${BASH_SOURCE[0]}")/terminal-shell"
 fi
 
+# A tab that closed while showing this window (e.g. Terminator closing
+# during a switch to kitty) left its session behind, detached but otherwise
+# intact — terminal-shell's orphan reclaim picks those up for the next
+# plain new tab. We are about to give this window a fresh session of our
+# own, so any such leftover is now stale: kill it, or a later Ctrl+Shift+N
+# would "restore" this same window instead of opening a new one.
+while IFS=$'\t' read -r session_name session_group session_attached session_window; do
+    [ "$session_group" = "$SESSION" ] || continue
+    [ "$session_name" = "$SESSION" ] && continue
+    [ "$session_attached" = "0" ] || continue
+    [ "$session_window" = "$WINDOW" ] || continue
+    tmux kill-session -t "$session_name" 2>/dev/null
+done < <(tmux list-sessions -F '#{session_name}	#{session_group}	#{session_attached}	#{window_id}' 2>/dev/null)
+
 GROUPED="$SESSION-a${WINDOW#@}-$$"
 # Keep the tag up to date for older shells that still use it on exit.
 OLD=$(tmux show-options -wqv -t "$WINDOW" @grouped_session)
