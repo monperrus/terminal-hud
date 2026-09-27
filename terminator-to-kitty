@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Switch UI: close terminator, reopen its tabs in kitty.
+#
+# Usage: terminator-to-kitty [-- extra kitty args]
+#
+# terminal-hud tabs are tmux clients (see README "How it works"): killing
+# terminator only detaches them, the shells and their tmux windows keep
+# running. This closes terminator, waits for its tabs to actually detach,
+# then hands them to `kitty-restore --detached-only` so only the tabs that
+# were just in terminator get picked up (not tabs already open in kitty).
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if ! pgrep -x terminator >/dev/null; then
+    echo "terminator-to-kitty: terminator is not running" >&2
+    exit 1
+fi
+
+pkill -TERM -x terminator
+
+deadline=$((SECONDS + 5))
+while pgrep -x terminator >/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 0.1
+done
+
+if pgrep -x terminator >/dev/null; then
+    echo "terminator-to-kitty: terminator did not exit in time" >&2
+    exit 1
+fi
+
+exec "$SCRIPT_DIR/kitty-restore" --detached-only "$@"

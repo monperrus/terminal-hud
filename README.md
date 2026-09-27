@@ -94,6 +94,16 @@ existing window. Tabs keep tmux window order, and the most recently active
 window gets focus. If a window is shown in two terminals (e.g. Terminator and
 kitty), `Ctrl-D` closes both tabs.
 
+### Switching from Terminator to kitty
+
+```sh
+./terminator-to-kitty
+```
+
+Closes Terminator (SIGTERM — its tabs just detach, per
+[How it works](#how-it-works)) and, once they've detached, runs `kitty-restore
+--detached-only` so exactly the tabs that were in Terminator reopen in kitty.
+
 ## How it works
 
 `terminal-shell` is what the terminal runs instead of bash. It starts (or joins) a tmux session named `terminal-hud`:
