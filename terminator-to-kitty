@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switch UI: close terminator, reopen its tabs in kitty.
+# Switch UI: close terminator, reopen its tabs in kitty, same tab order.
 #
 # Usage: terminator-to-kitty [-- extra kitty args]
 #
@@ -8,12 +8,42 @@
 # running. This closes terminator, waits for its tabs to actually detach,
 # then hands them to `kitty-restore --detached-only` so only the tabs that
 # were just in terminator get picked up (not tabs already open in kitty).
+#
+# Tab order: tmux has no notion of Terminator's actual left-to-right tab
+# order (window index reflects creation-slot reuse, not visual position).
+# If the tab_order Terminator plugin (terminator-plugins/tab_order.py) is
+# installed and enabled, this signals it (SIGUSR1) to dump the live order
+# and passes it to kitty-restore; otherwise falls back silently to
+# kitty-restore's own tmux-window-index order.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DUMP_FILE="$HOME/.cache/terminal-hud/tab-order"
 
 if ! pgrep -x terminator >/dev/null; then
     echo "terminator-to-kitty: terminator is not running" >&2
     exit 1
+fi
+
+TERMINATOR_PID=$(pgrep -x terminator)
+
+before_mtime=$(stat -c %Y "$DUMP_FILE" 2>/dev/null || echo 0)
+kill -USR1 "$TERMINATOR_PID" 2>/dev/null
+
+ORDER_FILE=""
+deadline=$((SECONDS + 2))
+while [ "$SECONDS" -lt "$deadline" ]; do
+    after_mtime=$(stat -c %Y "$DUMP_FILE" 2>/dev/null || echo 0)
+    [ "$after_mtime" != "0" ] && [ "$after_mtime" != "$before_mtime" ] && break
+    sleep 0.05
+done
+if [ "$after_mtime" != "0" ] && [ "$after_mtime" != "$before_mtime" ]; then
+    # Map each dumped terminal pid to the tmux window it's a client of
+    # (terminal-shell execs `tmux attach`, so the pid IS the client pid).
+    ORDER_FILE=$(mktemp)
+    awk 'NR==FNR{if($1!=""){win[$1]=$2}; next} $1 in win{print win[$1]}' \
+        <(tmux list-clients -F "#{client_pid} #{window_id}" 2>/dev/null) \
+        "$DUMP_FILE" >"$ORDER_FILE"
+    [ -s "$ORDER_FILE" ] || { rm -f "$ORDER_FILE"; ORDER_FILE=""; }
 fi
 
 pkill -TERM -x terminator
@@ -25,7 +55,14 @@ done
 
 if pgrep -x terminator >/dev/null; then
     echo "terminator-to-kitty: terminator did not exit in time" >&2
+    [ -n "$ORDER_FILE" ] && rm -f "$ORDER_FILE"
     exit 1
 fi
 
+if [ -n "$ORDER_FILE" ]; then
+    "$SCRIPT_DIR/kitty-restore" --detached-only --order-file "$ORDER_FILE" "$@"
+    status=$?
+    rm -f "$ORDER_FILE"
+    exit "$status"
+fi
 exec "$SCRIPT_DIR/kitty-restore" --detached-only "$@"

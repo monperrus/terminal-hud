@@ -104,6 +104,21 @@ Closes Terminator (SIGTERM — its tabs just detach, per
 [How it works](#how-it-works)) and, once they've detached, runs `kitty-restore
 --detached-only` so exactly the tabs that were in Terminator reopen in kitty.
 
+**Tab order**: tmux has no idea what order Terminator's tabs appeared in —
+window index just reflects creation-slot reuse, and Terminator itself
+reorders tabs behind tmux's back (`new_tab_after_current_tab`, drag
+reordering). To carry the real order over, install the `TabOrder` plugin:
+
+```sh
+ln -s "$(pwd)/terminator-plugins/tab_order.py" ~/.config/terminator/plugins/tab_order.py
+```
+
+then add `TabOrder` to `enabled_plugins` under `[global_config]` in
+`~/.config/terminator/config` (comma-separated with whatever's already
+there) and restart Terminator. `terminator-to-kitty` signals it (`SIGUSR1`)
+to dump the live tab order before closing Terminator; without the plugin it
+falls back silently to `kitty-restore`'s tmux-window-index order.
+
 ## How it works
 
 `terminal-shell` is what the terminal runs instead of bash. It starts (or joins) a tmux session named `terminal-hud`:

@@ -1,25 +1,35 @@
 #!/usr/bin/env bash
 # Open kitty with one tab per terminal-hud tmux window.
 #
-# Usage: kitty-restore [--detached-only] [--dry-run] [-- extra kitty args]
+# Usage: kitty-restore [--detached-only] [--order-file FILE] [--dry-run]
+#                       [-- extra kitty args]
 #
-#   --detached-only  only windows no tmux client is currently looking at
-#                    (e.g. after the previous terminal emulator was closed)
-#   --dry-run        print the generated kitty session file and exit
+#   --detached-only   only windows no tmux client is currently looking at
+#                     (e.g. after the previous terminal emulator was closed)
+#   --order-file FILE window ids (one @id per line, blank lines ignored) in
+#                     the order tabs should appear; ids not listed are
+#                     dropped instead of falling back to tmux window order
+#                     (see terminator-to-kitty, the only caller that sets
+#                     this — its ids are already exactly the reclaimed set)
+#   --dry-run         print the generated kitty session file and exit
 #
-# Tabs keep tmux window order; the focused tab is the most recently active
-# window.  New tabs (ctrl+shift+t) still go through terminal-shell.
+# Without --order-file, tabs keep tmux window order (window_id creation
+# slot, NOT any visual tab order — tmux has no concept of that). The
+# focused tab is always the most recently active window.  New tabs
+# (ctrl+shift+t) still go through terminal-shell.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION="terminal-hud"
 DETACHED_ONLY=0
 DRY_RUN=0
+ORDER_FILE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --detached-only) DETACHED_ONLY=1 ;;
+        --order-file) ORDER_FILE="$2"; shift ;;
         --dry-run) DRY_RUN=1 ;;
-        -h|--help) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,17s/^# \{0,1\}//p' "$0"; exit 0 ;;
         --) shift; break ;;
         *) echo "kitty-restore: unknown option $1" >&2; exit 2 ;;
     esac
@@ -33,6 +43,19 @@ fi
 
 SESSION_FILE=$(mktemp --suffix=.kitty-session)
 trap 'rm -f "$SESSION_FILE"' EXIT
+
+WINDOWS=$(tmux list-windows -t "$SESSION" -F \
+    "#{window_id}	#{window_active_clients}	#{window_activity}	#{pane_current_path}	#{window_name}")
+
+if [ -n "$ORDER_FILE" ]; then
+    # Reorder (and filter to) the ids listed in ORDER_FILE, one tmux window
+    # per line, dropping any id no longer present in tmux.
+    WINDOWS=$(awk -F'\t' '
+        NR == FNR { if ($1 != "") order[++n] = $1; next }
+        { data[$1] = $0 }
+        END { for (i = 1; i <= n; i++) if (order[i] in data) print data[order[i]] }
+    ' "$ORDER_FILE" <(printf '%s\n' "$WINDOWS"))
+fi
 
 # window_activity: most recent one gets focus.
 best_activity=-1
@@ -50,8 +73,7 @@ while IFS=$'\t' read -r id clients activity cwd name; do
         focus_tab=$n
     fi
     n=$((n + 1))
-done < <(tmux list-windows -t "$SESSION" -F \
-    "#{window_id}	#{window_active_clients}	#{window_activity}	#{pane_current_path}	#{window_name}")
+done <<<"$WINDOWS"
 
 if [ "$n" = 0 ]; then
     exit 0
