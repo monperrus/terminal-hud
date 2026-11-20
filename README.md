@@ -75,8 +75,10 @@ Notes specific to kitty:
   terminfo on the remote side (`kitty +kitten ssh myhost` does this
   automatically) or add `term xterm-256color` to `kitty.conf` — tmux sets the
   pane `TERM` itself, so day-to-day panes are unaffected.
-- **Clipboard**: tmux.conf pipes mouse selections to `xclip`; on Wayland
-  replace it with `wl-copy` in `tmux.conf`.
+- **Clipboard**: tmux.conf pipes mouse selections, and OSC 52 copies from panes
+  (a tmux on a remote host, over ssh or mosh), to `xclip`, so it works in
+  Terminator too (VTE ignores OSC 52); on Wayland replace it with `wl-copy` in
+  `tmux.conf`.
 
 ### Reopening all tmux windows in kitty
 
