@@ -22,17 +22,6 @@ _terminal_hud_update_status() {
     tmux rename-window -t "$TMUX_PANE" \
         " $(hostname -s) | ${dir:-/} | ${jobs_count} job$( [ "$jobs_count" -ne 1 ] && echo s ) " 2>/dev/null
     tmux set-option -w -t "$TMUX_PANE" @tab_age " $(_terminal_hud_age) " 2>/dev/null
-    _terminal_hud_restore_bar
-}
-
-# The bar of a tab showing this window was hidden while a remote tmux ran in
-# it (status-right, tmux.conf); back at the prompt, show it again.
-_terminal_hud_restore_bar() {
-    local window session
-    window=$(tmux display-message -p -t "$TMUX_PANE" '#{window_id}' 2>/dev/null) || return
-    while read -r session; do
-        [ -n "$session" ] && tmux set-option -u -t "$session" status 2>/dev/null
-    done < <(tmux list-sessions -F "#{?#{&&:#{==:#{window_id},$window},#{==:#{status},off}},#{session_name},}" 2>/dev/null)
 }
 
 # Called last in PROMPT_COMMAND so that VTE hooks and other PROMPT_COMMAND
