@@ -1,6 +1,6 @@
 # terminal-hud
 
-A custom shell command for any terminal emulator that adds a persistent green status bar and syncs every terminal tab to a tmux window.
+A custom shell command for any terminal emulator that adds a persistent status bar (green on the local host, the remote host's colour while you are ssh'd in) and syncs every terminal tab to a tmux window.
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -14,13 +14,14 @@ A custom shell command for any terminal emulator that adds a persistent green st
 
 ## Features
 
-- **Status bar** — always-visible green bar at the bottom showing hostname, current directory, number of background jobs, and the currently running command while it executes
+- **Status bar** — always-visible bar at the bottom showing hostname, current directory, number of background jobs, and the currently running command while it executes
 - **Tab age** — right side of the bar shows how long the tab has been open (e.g. `5m`, `2h`)
 - **Tab sync** — each terminal tab maps 1-to-1 to a tmux window; opening a tab creates or restores a window, and `Ctrl-D` intentionally closes it
 - **Crash/close recovery** — if the terminal emulator is closed, the tmux-backed tabs remain available and are reclaimed as tabs are reopened
 - **Mouse scrolling** — scroll wheel enters tmux copy mode for buffer browsing; full-screen apps (vim, less) keep their own scroll handling
 - **Clipboard integration** — mouse selections are automatically copied to the X11 clipboard so Ctrl-V / middle-click paste works outside tmux
 - **SSH hostname tracking** — when you `ssh`, `autossh` or `mosh` into a remote server the status bar automatically switches to the remote hostname for the duration of the connection, then reverts on return
+- **One colour per host** — green is the local host; while `ssh`/`autossh`/`mosh` runs, the bar takes the remote host's colour: its line in `~/.config/terminal-hud/host-colors` (`pellow colour33`, one `host colour` per line, any tmux colour), else a colour derived from the host name, never green. Give each server's own tmux bar the same colour (`set -g status-style 'bg=colour33 fg=black bold'`) and the colour tells where you are, nested tmux or not
 - **One bar with a remote tmux** — when the remote host's tmux titles the terminal `tmux@<host> …` (`set -g set-titles on`, `set -g set-titles-string 'tmux@#h #W'`, as every agent-fleet node does), the tab hides its own bar while that tmux runs, so its bar is the only one; the HUD bar comes back at the next local prompt (detaching the remote tmux without leaving ssh/mosh keeps it hidden until then)
 - **OSC 8 hyperlinks** — clickable links from tools like `ls --hyperlink`, `git log`, `grep --hyperlink`, etc. work end-to-end through tmux
 

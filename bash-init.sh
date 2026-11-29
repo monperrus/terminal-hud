@@ -21,7 +21,8 @@ _terminal_hud_update_status() {
     local dir="${PWD##*/}"
     tmux rename-window -t "$TMUX_PANE" \
         " $(hostname -s) | ${dir:-/} | ${jobs_count} job$( [ "$jobs_count" -ne 1 ] && echo s ) " 2>/dev/null
-    tmux set-option -w -t "$TMUX_PANE" @tab_age " $(_terminal_hud_age) " 2>/dev/null
+    tmux set-option -w -t "$TMUX_PANE" @tab_age " $(_terminal_hud_age) " \; \
+        set-option -wu -t "$TMUX_PANE" @hud_bg 2>/dev/null
 }
 
 # Called last in PROMPT_COMMAND so that VTE hooks and other PROMPT_COMMAND
@@ -75,6 +76,23 @@ _terminal_hud_ssh_hostname() {
 
 # Show the remote hostname in the status bar (PROMPT_COMMAND restores
 # auto-status when the connection returns).
+# The tmux colour of a host's bar: its line in
+# ${XDG_CONFIG_HOME:-~/.config}/terminal-hud/host-colors ("host colour" per
+# line, e.g. "pellow colour33"; agent-fleet's node-tmux.py writes it from
+# fleet.json host_colors, the colours the fleet nodes' own tmux bars use), else
+# one picked from the host name in a palette without green, which stays the
+# local host's.
+_terminal_hud_host_color() {
+    local host="${1%%.*}" file="${XDG_CONFIG_HOME:-$HOME/.config}/terminal-hud/host-colors" colour sum
+    if [ -r "$file" ]; then
+        colour=$(awk -v h="$host" '$1 == h && $1 !~ /^#/ { print $2; exit }' "$file")
+        [ -n "$colour" ] && { echo "$colour"; return; }
+    fi
+    local palette=(colour208 colour33 colour135 colour167 colour44 colour178 colour170 colour75)
+    sum=$(printf %s "$host" | cksum)
+    echo "${palette[${sum%% *} % ${#palette[@]}]}"
+}
+
 _terminal_hud_show_remote() {
     local remote_host="$1" dir jobs_count
     [ -n "$remote_host" ] && [ -n "$TMUX" ] || return
@@ -82,6 +100,7 @@ _terminal_hud_show_remote() {
     jobs_count=$(jobs 2>/dev/null | wc -l)
     tmux rename-window -t "$TMUX_PANE" \
         " $remote_host | ${dir:-/} | ${jobs_count} job$( [ "$jobs_count" -ne 1 ] && echo s ) " 2>/dev/null
+    tmux set-option -w -t "$TMUX_PANE" @hud_bg "$(_terminal_hud_host_color "$remote_host")" 2>/dev/null
 }
 
 # Extract the remote hostname from autossh arguments: strip autossh's own
