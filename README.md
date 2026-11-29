@@ -21,6 +21,7 @@ A custom shell command for any terminal emulator that adds a persistent green st
 - **Mouse scrolling** — scroll wheel enters tmux copy mode for buffer browsing; full-screen apps (vim, less) keep their own scroll handling
 - **Clipboard integration** — mouse selections are automatically copied to the X11 clipboard so Ctrl-V / middle-click paste works outside tmux
 - **SSH hostname tracking** — when you `ssh`, `autossh` or `mosh` into a remote server the status bar automatically switches to the remote hostname for the duration of the connection, then reverts on return
+- **One bar with a remote tmux** — when the remote host's tmux titles the terminal `tmux@<host> …` (`set -g set-titles on`, `set -g set-titles-string 'tmux@#h #W'`, as every agent-fleet node does), the tab hides its own bar while that tmux runs, so its bar is the only one; the HUD bar comes back at the next local prompt (detaching the remote tmux without leaving ssh/mosh keeps it hidden until then)
 - **OSC 8 hyperlinks** — clickable links from tools like `ls --hyperlink`, `git log`, `grep --hyperlink`, etc. work end-to-end through tmux
 
 ## Requirements
