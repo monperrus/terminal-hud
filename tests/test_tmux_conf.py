@@ -54,3 +54,35 @@ def test_osc52_from_a_pane_reaches_the_x11_clipboard(tmp_path: Path) -> None:
         assert sink.read_text() == "REMOTECOPY"
     finally:
         tmux("kill-server")
+
+
+def test_window_rename_leaves_the_tab_out_of_any_mode(tmp_path: Path) -> None:
+    # The shell renames its window at every prompt; a hook command that fails
+    # makes tmux show "'...' returned 1" over the pane (view-mode).
+    import pty
+
+    env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TMUX_PANE")}
+    env["TMUX_TMPDIR"] = str(tmp_path)
+
+    def tmux(*args: str) -> str:
+        return subprocess.run(
+            ["tmux", *args], check=True, capture_output=True, text=True, env=env
+        ).stdout.strip()
+
+    tmux("-f", str(ROOT / "tmux.conf"), "new-session", "-d", "-s", "terminal-hud", "sleep 60")
+    tmux("new-session", "-d", "-t", "terminal-hud", "-s", "tab")
+    pid, fd = pty.fork()
+    if pid == 0:  # view-mode only opens for an attached client
+        os.execvpe("tmux", ["tmux", "attach", "-t", "tab"], env)
+    try:
+        for _ in range(50):
+            if tmux("list-clients", "-F", "#{client_session}") == "tab":
+                break
+            time.sleep(0.1)
+        tmux("rename-window", "-t", "tab", "renamed")
+        time.sleep(1)
+        assert tmux("display", "-p", "-t", "tab", "#{pane_mode}") == ""
+    finally:
+        subprocess.run(["tmux", "kill-server"], env=env, check=False)
+        os.close(fd)
+        os.waitpid(pid, 0)
